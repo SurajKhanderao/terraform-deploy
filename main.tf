@@ -270,32 +270,36 @@ resource "aws_db_instance" "test_db_instance" {
 }
 
 
+# resource "null_resource" "rds-init" {
 
-resource "null_resource" "rds-init" {
+#   depends_on = [aws_instance.bastion, aws_instance.private_ec2, aws_db_instance.test_db_instance]
 
-  depends_on = [aws_instance.bastion, aws_instance.private_ec2, aws_db_instance.test_db_instance]
+#   triggers = {
+#     always_run = timestamp()
 
-  triggers = {
-    always_run = timestamp()
+#   }
+#   connection {
+#     type        = "ssh"
+#     user        = "ec2-user"
+#     host        = aws_instance.private_ec2.private_ip
+#     private_key = file(pathexpand("~/Desktop/keys/Suraj.pem"))
 
-  }
-  connection {
-    type        = "ssh"
-    user        = "ec2-user"
-    host        = aws_instance.private_ec2.private_ip
-    private_key = var.ssh_private_key
+#     bastion_host        = aws_instance.bastion.public_ip
+#     bastion_user        = "ec2-user"
+#     bastion_private_key = file(pathexpand("~/Desktop/keys/Suraj.pem"))
+#   }
 
-    bastion_host        = aws_instance.bastion.public_ip
-    bastion_user        = "ec2-user"
-    bastion_private_key = var.ssh_private_key
-  }
+#   # provisioner "file" {
+#   #   source      = "init.sql"
+#   #   destination = "/home/ec2-user/init.sql"
+#   # }
 
-  provisioner "remote-exec" {
-    inline = ["sudo dnf install mariadb105 -y",
-      "mysql -h ${aws_db_instance.test_db_instance.address} -u suraj -p'Suraj123'"
-    ]
-  }
-}
+#   provisioner "remote-exec" {
+#     inline = ["sudo dnf install mariadb105 -y",
+#       "mysql -h ${aws_db_instance.test_db_instance.address} -u suraj -p'Suraj123'"
+#     ]
+#   }
+# }
 
 
 
