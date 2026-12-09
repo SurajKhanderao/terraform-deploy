@@ -184,122 +184,117 @@ resource "aws_instance" "bastion" {
   }
 }
 
-# #Private_instance
-# resource "aws_instance" "private_ec2" {
-#   ami                    = "ami-04060762724eee84a"
-#   instance_type          = "t3.micro"
-#   key_name               = "Suraj"
-#   subnet_id              = aws_subnet.private_subnet_1a.id
-#   vpc_security_group_ids = [aws_security_group.app_sg.id]
+#Private_instance
+resource "aws_instance" "private_ec2" {
+  ami                    = "ami-04060762724eee84a"
+  instance_type          = "t3.micro"
+  key_name               = "Suraj"
+  subnet_id              = aws_subnet.private_subnet_1a.id
+  vpc_security_group_ids = [aws_security_group.app_sg.id]
 
-#   tags = {
-#     Name = "private_ec2"
-#   }
-# }
-
-
-# #Rds
-
-# #RDS_sunetGroups
-
-# resource "aws_db_subnet_group" "db_subnet_group" {
-#   name       = "rds_subnet_group"
-#   subnet_ids = [aws_subnet.private_subnet_1a.id, aws_subnet.private_subnet_1b.id]
-
-#   tags = {
-#     Name = "rds_subnet_group"
-#   }
-# }
+  tags = {
+    Name = "private_ec2"
+  }
+}
 
 
-# #database_sg
-# resource "aws_security_group" "rds_sg" {
-#   vpc_id = aws_vpc.my_vpc.id
-#   name   = "rds_sg"
+#Rds
 
-#   ingress {
-#     from_port       = 3306
-#     to_port         = 3306
-#     protocol        = "tcp"
-#     security_groups = [aws_security_group.app_sg.id]
-#   }
+#RDS_sunetGroups
 
-#   egress {
-#     from_port   = 0
-#     to_port     = 0
-#     protocol    = "-1"
-#     cidr_blocks = ["0.0.0.0/0"]
-#   }
+resource "aws_db_subnet_group" "db_subnet_group" {
+  name       = "rds_subnet_group"
+  subnet_ids = [aws_subnet.private_subnet_1a.id, aws_subnet.private_subnet_1b.id]
 
-#   tags = {
-#     Name = "rds_sg"
-#   }
-
-# }
-
-# #Rds_db
-# resource "aws_db_instance" "test_db_instance" {
-
-#   identifier     = "test-instance"
-#   engine         = "mysql"
-#   engine_version = "8.0"
-
-#   instance_class    = "db.t4g.micro"
-#   allocated_storage = 20
-#   storage_type      = "gp2"
-#   storage_encrypted = true
-
-#   db_name  = "test_db"
-#   username = "suraj"
-#   password = "Suraj123"
-#   #   manage_master_user_password = true
-
-#   port = "3306"
-
-#   db_subnet_group_name   = aws_db_subnet_group.db_subnet_group.name
-#   vpc_security_group_ids = [aws_security_group.rds_sg.id]
-#   publicly_accessible    = false
-
-#   multi_az = false
-
-#   skip_final_snapshot = true
-
-#   tags = {
-#     Name = "test_db"
-#   }
-# }
+  tags = {
+    Name = "rds_subnet_group"
+  }
+}
 
 
-# resource "null_resource" "rds-init" {
+#database_sg
+resource "aws_security_group" "rds_sg" {
+  vpc_id = aws_vpc.my_vpc.id
+  name   = "rds_sg"
 
-#   depends_on = [aws_instance.bastion, aws_instance.private_ec2, aws_db_instance.test_db_instance]
+  ingress {
+    from_port       = 3306
+    to_port         = 3306
+    protocol        = "tcp"
+    security_groups = [aws_security_group.app_sg.id]
+  }
 
-#   triggers = {
-#     always_run = timestamp()
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 
-#   }
-#   connection {
-#     type        = "ssh"
-#     user        = "ec2-user"
-#     host        = aws_instance.private_ec2.private_ip
-#     private_key = file(pathexpand("~/Desktop/keys/Suraj.pem"))
+  tags = {
+    Name = "rds_sg"
+  }
 
-#     bastion_host        = aws_instance.bastion.public_ip
-#     bastion_user        = "ec2-user"
-#     bastion_private_key = file(pathexpand("~/Desktop/keys/Suraj.pem"))
-#   }
+}
 
-#   provisioner "file" {
-#     source      = "init.sql"
-#     destination = "/home/ec2-user/init.sql"
-#   }
+#Rds_db
+resource "aws_db_instance" "test_db_instance" {
 
-#   provisioner "remote-exec" {
-#     inline = ["sudo dnf install mariadb105 -y",
-#       "mysql -h ${aws_db_instance.test_db_instance.address} -u suraj -p'Suraj123' < /home/ec2-user/init.sql"
-#     ]
-#   }
-# }
+  identifier     = "test-instance"
+  engine         = "mysql"
+  engine_version = "8.0"
+
+  instance_class    = "db.t4g.micro"
+  allocated_storage = 20
+  storage_type      = "gp2"
+  storage_encrypted = true
+
+  db_name  = "test_db"
+  username = "suraj"
+  password = "Suraj123"
+  #   manage_master_user_password = true
+
+  port = "3306"
+
+  db_subnet_group_name   = aws_db_subnet_group.db_subnet_group.name
+  vpc_security_group_ids = [aws_security_group.rds_sg.id]
+  publicly_accessible    = false
+
+  multi_az = false
+
+  skip_final_snapshot = true
+
+  tags = {
+    Name = "test_db"
+  }
+}
+
+
+resource "null_resource" "rds-init" {
+
+  depends_on = [aws_instance.bastion, aws_instance.private_ec2, aws_db_instance.test_db_instance]
+
+  triggers = {
+    always_run = timestamp()
+
+  }
+  connection {
+    type        = "ssh"
+    user        = "ec2-user"
+    host        = aws_instance.private_ec2.private_ip
+    private_key = file(pathexpand("~/Desktop/keys/Suraj.pem"))
+
+    bastion_host        = aws_instance.bastion.public_ip
+    bastion_user        = "ec2-user"
+    bastion_private_key = file(pathexpand("~/Desktop/keys/Suraj.pem"))
+  }
+
+  provisioner "remote-exec" {
+    inline = ["sudo dnf install mariadb105 -y",
+      "mysql -h ${aws_db_instance.test_db_instance.address} -u suraj -p'Suraj123'"
+    ]
+  }
+}
 
 
 
