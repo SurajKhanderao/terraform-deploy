@@ -36,3 +36,58 @@ jobs:
 
       - name: Calculate Terraform Cost Difference
         run: infracost-ci diff --base-path base --head-path head
+
+
+slack-cost-report:
+    name: Send Infracost Report to Slack
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Setup Infracost CLI
+        uses: infracost/actions/setup@v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: Checkout Base Branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Checkout PR Branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+
+      - name: Generate Base Cost
+        run: |
+          infracost breakdown \
+            --path=base \
+            --format=json \
+            --out-file=base-cost.json
+
+      - name: Generate Cost Difference
+        run: |
+          infracost diff \
+            --path=head \
+            --format=json \
+            --compare-to=base-cost.json \
+            --out-file=infracost.json
+
+      - name: Generate Slack Cost Message
+        run: |
+          infracost output \
+            --path=infracost.json \
+            --format=slack-message \
+            --out-file=slack_message.json
+
+      - name: Send Cost Report to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          curl --fail --silent --show-error \
+            -X POST \
+            -H "Content-Type: application/json" \
+            --data @slack_message.json \
+            "$SLACK_WEBHOOK_URL"
