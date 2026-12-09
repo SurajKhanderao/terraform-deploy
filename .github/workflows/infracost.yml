@@ -37,8 +37,7 @@ jobs:
       - name: Calculate Terraform Cost Difference
         run: infracost-ci diff --base-path base --head-path head
 
-
-slack-cost-report:
+  slack-cost-report:
     name: Send Infracost Report to Slack
     runs-on: ubuntu-latest
 
