@@ -59,3 +59,15 @@ jobs:
       # 10. Run Checkov
       - name: Run Checkov
         run: checkov -d . --framework terraform --soft-fail
+
+      - name: Test Slack Notification
+        if: always()
+        continue-on-error: true
+        uses: slackapi/slack-github-action@v2
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            {
+              "text": ":white_check_mark: Terraform GitHub Actions Slack integration successful!"
+            }
