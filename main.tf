@@ -283,7 +283,7 @@ resource "null_resource" "rds-init" {
     type        = "ssh"
     user        = "ec2-user"
     host        = aws_instance.private_ec2.private_ip
-    private_key =  var.ssh_private_key
+    private_key = var.ssh_private_key
 
     bastion_host        = aws_instance.bastion.public_ip
     bastion_user        = "ec2-user"
