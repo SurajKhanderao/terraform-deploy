@@ -88,3 +88,26 @@ jobs:
           ls -lh checkov-report.json checkov-report.txt
           echo "Checkov plan scanning completed."
 
+      
+      - name: Install Infracost CLI
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/infracost/cli/master/scripts/install.sh | sh
+
+          infracost --version
+
+      - name: Generate Infracost Cost Report
+        env:
+          INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+        run: |
+          infracost scan tfplan.json --json > infracost-report.json
+
+      - name: Generate Infracost Summary
+        run: |
+          infracost inspect --summary > infracost-report.txt
+
+      - name: Verify Infracost Reports
+        run: |
+          ls -lh infracost-report.json infracost-report.txt
+          echo "Infracost cost estimation completed."
+
+
