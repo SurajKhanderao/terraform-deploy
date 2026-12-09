@@ -1,0 +1,61 @@
+
+name: Terraform CI
+
+on:
+  push:
+    branches:
+      - "feature/**"
+      - feature
+      
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-validation:
+    name: Terraform Validation and Security
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Checkout repository
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # 2. Install Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      # 3. Terraform formatting
+      - name: Terraform Format
+        run: terraform fmt -check -recursive
+
+      # 4. Terraform initialization
+      - name: Terraform Init
+        run: terraform init -backend=false
+
+      # 5. Terraform validation
+      - name: Terraform Validate
+        run: terraform validate
+
+      # 6. Install TFLint
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+
+      # 7. Initialize TFLint
+      - name: Initialize TFLint
+        run: tflint --init
+
+      # 8. Run TFLint
+      - name: Run TFLint
+        run: tflint --recursive
+
+      # 9. Install Checkov
+      - name: Install Checkov
+        run: pip install checkov
+
+      # 10. Run Checkov
+      - name: Run Checkov
+        run: checkov -d . --framework terraform --soft-fail
