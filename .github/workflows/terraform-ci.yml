@@ -19,10 +19,6 @@ jobs:
     name: Terraform Validation and Security
     runs-on: ubuntu-latest
 
-    env:
-      TF_VAR_ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
-
-
     steps:
       # 1. Checkout repository
       - name: Checkout Code
