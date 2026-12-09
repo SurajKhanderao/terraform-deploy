@@ -270,6 +270,7 @@ resource "aws_db_instance" "test_db_instance" {
 }
 
 
+
 resource "null_resource" "rds-init" {
 
   depends_on = [aws_instance.bastion, aws_instance.private_ec2, aws_db_instance.test_db_instance]
@@ -282,11 +283,11 @@ resource "null_resource" "rds-init" {
     type        = "ssh"
     user        = "ec2-user"
     host        = aws_instance.private_ec2.private_ip
-    private_key = file(pathexpand("~/Desktop/keys/Suraj.pem"))
+    private_key =  var.ssh_private_key
 
     bastion_host        = aws_instance.bastion.public_ip
     bastion_user        = "ec2-user"
-    bastion_private_key = file(pathexpand("~/Desktop/keys/Suraj.pem"))
+    bastion_private_key = var.ssh_private_key
   }
 
   provisioner "remote-exec" {
