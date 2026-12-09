@@ -1,113 +1,113 @@
 
-name: Terraform Destroy
+# name: Terraform Destroy
 
-on:
-  workflow_dispatch:
+# on:
+#   workflow_dispatch:
 
-permissions:
-  id-token: write
-  contents: read
-  issues: write
+# permissions:
+#   id-token: write
+#   contents: read
+#   issues: write
 
-jobs:
-  destroy:
-    name: Terraform Infrastructure Destroy
-    runs-on: ubuntu-latest
+# jobs:
+#   destroy:
+#     name: Terraform Infrastructure Destroy
+#     runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+#     steps:
+#       - name: Checkout Repository
+#         uses: actions/checkout@v4
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.14.3
+#       - name: Setup Terraform
+#         uses: hashicorp/setup-terraform@v3
+#         with:
+#           terraform_version: 1.14.3
 
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: arn:aws:iam::749794722126:role/github-action
-          aws-region: eu-west-1
+#       - name: Configure AWS Credentials
+#         uses: aws-actions/configure-aws-credentials@v6
+#         with:
+#           role-to-assume: arn:aws:iam::749794722126:role/github-action
+#           aws-region: eu-west-1
 
-      - name: Verify AWS Identity
-        run: aws sts get-caller-identity
+#       - name: Verify AWS Identity
+#         run: aws sts get-caller-identity
 
-      - name: Terraform Init
-        run: terraform init
+#       - name: Terraform Init
+#         run: terraform init
 
-      - name: Terraform Validate
-        run: terraform validate
+#       - name: Terraform Validate
+#         run: terraform validate
 
-      - name: Terraform Destroy Plan
-        run: terraform plan -destroy -input=false -out=destroy.tfplan
+#       - name: Terraform Destroy Plan
+#         run: terraform plan -destroy -input=false -out=destroy.tfplan
 
-      - name: Manual Approval
-        uses: trstringer/manual-approval@v1
-        with:
-          secret: ${{ secrets.GITHUB_TOKEN }}
-          approvers: SurajKhanderao
-          minimum-approvals: 1
-          issue-title: "Approve Terraform Infrastructure Destruction"
-          issue-body: "Review the destroy plan and approve to destroy AWS infrastructure."
+#       - name: Manual Approval
+#         uses: trstringer/manual-approval@v1
+#         with:
+#           secret: ${{ secrets.GITHUB_TOKEN }}
+#           approvers: SurajKhanderao
+#           minimum-approvals: 1
+#           issue-title: "Approve Terraform Infrastructure Destruction"
+#           issue-body: "Review the destroy plan and approve to destroy AWS infrastructure."
 
-      - name: Terraform Destroy
-        run: terraform apply -input=false -auto-approve destroy.tfplan
+#       - name: Terraform Destroy
+#         run: terraform apply -input=false -auto-approve destroy.tfplan
 
-      - name: Generate Terraform Destroy Summary
-        if: always()
-        run: |
-          if [ -f destroy.tfplan ]; then
-            terraform show -json destroy.tfplan > destroy-plan.json
+#       - name: Generate Terraform Destroy Summary
+#         if: always()
+#         run: |
+#           if [ -f destroy.tfplan ]; then
+#             terraform show -json destroy.tfplan > destroy-plan.json
 
-            jq -r '
-              .resource_changes[]?
-              | select(.change.actions != ["no-op"] and .change.actions != ["read"])
-              | "- `\(.address)` - \(
-                  if .change.actions == ["delete"] then "DELETE"
-                  elif ((.change.actions | index("delete")) != null and
-                        (.change.actions | index("create")) != null) then "REPLACE"
-                  else (.change.actions | join(", "))
-                  end
-                )"
-            ' destroy-plan.json > resource-summary.txt
-          else
-            echo "Destroy plan unavailable." > resource-summary.txt
-          fi
+#             jq -r '
+#               .resource_changes[]?
+#               | select(.change.actions != ["no-op"] and .change.actions != ["read"])
+#               | "- `\(.address)` - \(
+#                   if .change.actions == ["delete"] then "DELETE"
+#                   elif ((.change.actions | index("delete")) != null and
+#                         (.change.actions | index("create")) != null) then "REPLACE"
+#                   else (.change.actions | join(", "))
+#                   end
+#                 )"
+#             ' destroy-plan.json > resource-summary.txt
+#           else
+#             echo "Destroy plan unavailable." > resource-summary.txt
+#           fi
 
-      - name: Send Terraform Destroy Details to Slack
-        if: always()
-        continue-on-error: true
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          AWS_REGION: eu-west-1
-          DESTROY_STATUS: ${{ job.status }}
-          REPOSITORY: ${{ github.repository }}
-          BRANCH: ${{ github.ref_name }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          RESOURCE_SUMMARY=$(cat resource-summary.txt 2>/dev/null || echo "Resource summary unavailable.")
+#       - name: Send Terraform Destroy Details to Slack
+#         if: always()
+#         continue-on-error: true
+#         env:
+#           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+#           AWS_REGION: eu-west-1
+#           DESTROY_STATUS: ${{ job.status }}
+#           REPOSITORY: ${{ github.repository }}
+#           BRANCH: ${{ github.ref_name }}
+#           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+#         run: |
+#           RESOURCE_SUMMARY=$(cat resource-summary.txt 2>/dev/null || echo "Resource summary unavailable.")
 
-          jq -n \
-            --arg status "$DESTROY_STATUS" \
-            --arg region "$AWS_REGION" \
-            --arg resources "$RESOURCE_SUMMARY" \
-            --arg repo "$REPOSITORY" \
-            --arg branch "$BRANCH" \
-            --arg url "$RUN_URL" \
-            '{
-              text: (
-                "*Terraform Destroy Report*\n\n" +
-                "*Status:* " + $status + "\n" +
-                "*AWS Region:* " + $region + "\n" +
-                "*Repository:* " + $repo + "\n" +
-                "*Branch:* " + $branch + "\n\n" +
-                "*Resource Changes:*\n" + $resources + "\n\n" +
-                "<" + $url + "|View Workflow Run>"
-              )
-            }' > slack_payload.json
+#           jq -n \
+#             --arg status "$DESTROY_STATUS" \
+#             --arg region "$AWS_REGION" \
+#             --arg resources "$RESOURCE_SUMMARY" \
+#             --arg repo "$REPOSITORY" \
+#             --arg branch "$BRANCH" \
+#             --arg url "$RUN_URL" \
+#             '{
+#               text: (
+#                 "*Terraform Destroy Report*\n\n" +
+#                 "*Status:* " + $status + "\n" +
+#                 "*AWS Region:* " + $region + "\n" +
+#                 "*Repository:* " + $repo + "\n" +
+#                 "*Branch:* " + $branch + "\n\n" +
+#                 "*Resource Changes:*\n" + $resources + "\n\n" +
+#                 "<" + $url + "|View Workflow Run>"
+#               )
+#             }' > slack_payload.json
 
-          curl --fail --silent --show-error \
-            -X POST \
-            -H "Content-Type: application/json" \
-            --data @slack_payload.json \
-            "$SLACK_WEBHOOK_URL"
+#           curl --fail --silent --show-error \
+#             -X POST \
+#             -H "Content-Type: application/json" \
+#             --data @slack_payload.json \
+#             "$SLACK_WEBHOOK_URL"

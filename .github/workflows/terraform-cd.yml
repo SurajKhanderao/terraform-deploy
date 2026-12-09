@@ -1,117 +1,117 @@
 
-name: Terraform AWS Deployment
+# name: Terraform AWS Deployment
 
-on:
-   push:
-     branches:
-      - main
-   workflow_dispatch:
+# on:
+#    push:
+#      branches:
+#       - main
+#    workflow_dispatch:
 
-permissions:
-  id-token: write
-  contents: read
-  issues: write
+# permissions:
+#   id-token: write
+#   contents: read
+#   issues: write
 
-jobs:
-  terraform:
-    name: Terraform Production Deployment
-    runs-on: ubuntu-latest
+# jobs:
+#   terraform:
+#     name: Terraform Production Deployment
+#     runs-on: ubuntu-latest
 
-    # env:
-    #   TF_VAR_ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
+#     # env:
+#     #   TF_VAR_ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
 
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+#     steps:
+#       - name: Checkout Repository
+#         uses: actions/checkout@v4
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+#       - name: Setup Terraform
+#         uses: hashicorp/setup-terraform@v3
 
-      - name: Configure AWS Credentials using OIDC
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: arn:aws:iam::749794722126:role/github-action
-          aws-region: eu-west-1
+#       - name: Configure AWS Credentials using OIDC
+#         uses: aws-actions/configure-aws-credentials@v6
+#         with:
+#           role-to-assume: arn:aws:iam::749794722126:role/github-action
+#           aws-region: eu-west-1
 
-      - name: Terraform Init
-        run: terraform init
+#       - name: Terraform Init
+#         run: terraform init
 
-      - name: Terraform Validate
-        run: terraform validate
+#       - name: Terraform Validate
+#         run: terraform validate
 
-      - name: Terraform Plan
-        run: terraform plan -out=tfplan
+#       - name: Terraform Plan
+#         run: terraform plan -out=tfplan
 
-      - name: Manual Approval
-        uses: trstringer/manual-approval@v1
-        with:
-          secret: ${{ secrets.GITHUB_TOKEN }}
-          approvers: SurajKhanderao
-          minimum-approvals: 1
-          issue-title: "Approve Terraform Production Deployment"
-          issue-body: "Please review and approve the Terraform deployment."
+#       - name: Manual Approval
+#         uses: trstringer/manual-approval@v1
+#         with:
+#           secret: ${{ secrets.GITHUB_TOKEN }}
+#           approvers: SurajKhanderao
+#           minimum-approvals: 1
+#           issue-title: "Approve Terraform Production Deployment"
+#           issue-body: "Please review and approve the Terraform deployment."
 
-      - name: Terraform Apply
-        run: terraform apply -auto-approve tfplan
+#       - name: Terraform Apply
+#         run: terraform apply -auto-approve tfplan
       
-      - name: Generate Terraform Deployment Summary
-        if: always()
-        run: |
-          if [ -f tfplan ]; then
-            terraform show -json tfplan > tfplan.json
+#       - name: Generate Terraform Deployment Summary
+#         if: always()
+#         run: |
+#           if [ -f tfplan ]; then
+#             terraform show -json tfplan > tfplan.json
 
-            jq -r '
-              .resource_changes[]?
-              | select(.change.actions != ["no-op"] and .change.actions != ["read"])
-              | "- `\(.address)` - \(
-                  if .change.actions == ["create"] then "CREATE"
-                  elif .change.actions == ["update"] then "UPDATE"
-                  elif .change.actions == ["delete"] then "DELETE"
-                  elif ((.change.actions | index("delete")) != null and
-                        (.change.actions | index("create")) != null) then "REPLACE"
-                  else (.change.actions | join(", "))
-                  end
-                )"
-            ' tfplan.json > resource-summary.txt
-          else
-            echo "Terraform plan file is unavailable." > resource-summary.txt
-          fi
+#             jq -r '
+#               .resource_changes[]?
+#               | select(.change.actions != ["no-op"] and .change.actions != ["read"])
+#               | "- `\(.address)` - \(
+#                   if .change.actions == ["create"] then "CREATE"
+#                   elif .change.actions == ["update"] then "UPDATE"
+#                   elif .change.actions == ["delete"] then "DELETE"
+#                   elif ((.change.actions | index("delete")) != null and
+#                         (.change.actions | index("create")) != null) then "REPLACE"
+#                   else (.change.actions | join(", "))
+#                   end
+#                 )"
+#             ' tfplan.json > resource-summary.txt
+#           else
+#             echo "Terraform plan file is unavailable." > resource-summary.txt
+#           fi
 
-      - name: Send Terraform Deployment Details to Slack
-        if: always()
-        continue-on-error: true
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          AWS_REGION: eu-west-1
-          DEPLOY_STATUS: ${{ job.status }}
-          REPOSITORY: ${{ github.repository }}
-          BRANCH: ${{ github.ref_name }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          RESOURCE_SUMMARY=$(cat resource-summary.txt 2>/dev/null || echo "Resource summary unavailable.")
+#       - name: Send Terraform Deployment Details to Slack
+#         if: always()
+#         continue-on-error: true
+#         env:
+#           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+#           AWS_REGION: eu-west-1
+#           DEPLOY_STATUS: ${{ job.status }}
+#           REPOSITORY: ${{ github.repository }}
+#           BRANCH: ${{ github.ref_name }}
+#           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+#         run: |
+#           RESOURCE_SUMMARY=$(cat resource-summary.txt 2>/dev/null || echo "Resource summary unavailable.")
 
-          jq -n \
-            --arg status "$DEPLOY_STATUS" \
-            --arg region "$AWS_REGION" \
-            --arg resources "$RESOURCE_SUMMARY" \
-            --arg repo "$REPOSITORY" \
-            --arg branch "$BRANCH" \
-            --arg url "$RUN_URL" \
-            '{
-              text: (
-                "*Terraform Deployment Report*\n\n" +
-                "*Status:* " + $status + "\n" +
-                "*AWS Region:* " + $region + "\n" +
-                "*Repository:* " + $repo + "\n" +
-                "*Branch:* " + $branch + "\n\n" +
-                "*Resource Changes:*\n" + $resources + "\n\n" +
-                "<" + $url + "|View Workflow Run>"
-              )
-            }' > slack_payload.json
+#           jq -n \
+#             --arg status "$DEPLOY_STATUS" \
+#             --arg region "$AWS_REGION" \
+#             --arg resources "$RESOURCE_SUMMARY" \
+#             --arg repo "$REPOSITORY" \
+#             --arg branch "$BRANCH" \
+#             --arg url "$RUN_URL" \
+#             '{
+#               text: (
+#                 "*Terraform Deployment Report*\n\n" +
+#                 "*Status:* " + $status + "\n" +
+#                 "*AWS Region:* " + $region + "\n" +
+#                 "*Repository:* " + $repo + "\n" +
+#                 "*Branch:* " + $branch + "\n\n" +
+#                 "*Resource Changes:*\n" + $resources + "\n\n" +
+#                 "<" + $url + "|View Workflow Run>"
+#               )
+#             }' > slack_payload.json
 
-          curl --fail --silent --show-error \
-            -X POST \
-            -H "Content-Type: application/json" \
-            --data @slack_payload.json \
-            "$SLACK_WEBHOOK_URL"
+#           curl --fail --silent --show-error \
+#             -X POST \
+#             -H "Content-Type: application/json" \
+#             --data @slack_payload.json \
+#             "$SLACK_WEBHOOK_URL"
 

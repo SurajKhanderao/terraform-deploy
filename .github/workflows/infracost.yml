@@ -1,89 +1,89 @@
 
-name: Infracost Cost Estimation
+# name: Infracost Cost Estimation
 
-on:
-  pull_request:
-    branches:
-      - main
+# on:
+#   pull_request:
+#     branches:
+#       - main
 
-permissions:
-  contents: read
-  pull-requests: read
+# permissions:
+#   contents: read
+#   pull-requests: read
 
-jobs:
-  infracost:
-    name: Terraform Cost Estimation
-    runs-on: ubuntu-latest
+# jobs:
+#   infracost:
+#     name: Terraform Cost Estimation
+#     runs-on: ubuntu-latest
 
-    container: ghcr.io/infracost/ci:2
+#     container: ghcr.io/infracost/ci:2
 
-    env:
-      INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+#     env:
+#       INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+#       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    steps:
-      - name: Checkout Base Branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
+#     steps:
+#       - name: Checkout Base Branch
+#         uses: actions/checkout@v4
+#         with:
+#           ref: ${{ github.event.pull_request.base.sha }}
+#           path: base
 
-      - name: Checkout PR Branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: head
+#       - name: Checkout PR Branch
+#         uses: actions/checkout@v4
+#         with:
+#           ref: ${{ github.event.pull_request.head.sha }}
+#           path: head
 
-      - name: Generate Infracost Cost Report
-        run: |
-          infracost-ci diff \
-            --base-path base \
-            --head-path head \
-            --comment-out-file infracost-comment.md
+#       - name: Generate Infracost Cost Report
+#         run: |
+#           infracost-ci diff \
+#             --base-path base \
+#             --head-path head \
+#             --comment-out-file infracost-comment.md
 
-      - name: Upload Cost Report
-        uses: actions/upload-artifact@v4
-        with:
-          name: infracost-report
-          path: infracost-comment.md
+#       - name: Upload Cost Report
+#         uses: actions/upload-artifact@v4
+#         with:
+#           name: infracost-report
+#           path: infracost-comment.md
 
-  slack-cost-report:
-    name: Send Infracost Report to Slack
-    runs-on: ubuntu-latest
-    needs: infracost
+#   slack-cost-report:
+#     name: Send Infracost Report to Slack
+#     runs-on: ubuntu-latest
+#     needs: infracost
 
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
+#     permissions:
+#       contents: read
+#       issues: write
+#       pull-requests: write
 
-    steps:
-      - name: Download Infracost Report
-        uses: actions/download-artifact@v4
-        with:
-          name: infracost-report
-          path: report
+#     steps:
+#       - name: Download Infracost Report
+#         uses: actions/download-artifact@v4
+#         with:
+#           name: infracost-report
+#           path: report
 
-      - name: Post Cost Report to GitHub PR
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          gh api \
-            "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-            --method POST \
-            --field body="$(cat report/infracost-comment.md)"
+#       - name: Post Cost Report to GitHub PR
+#         env:
+#           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+#           PR_NUMBER: ${{ github.event.pull_request.number }}
+#         run: |
+#           gh api \
+#             "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+#             --method POST \
+#             --field body="$(cat report/infracost-comment.md)"
 
-      - name: Send Full Cost Report to Slack
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-        run: |
-          jq -n \
-            --arg text "$(cat report/infracost-comment.md)" \
-            '{text: $text}' > slack_payload.json
+#       - name: Send Full Cost Report to Slack
+#         env:
+#           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+#         run: |
+#           jq -n \
+#             --arg text "$(cat report/infracost-comment.md)" \
+#             '{text: $text}' > slack_payload.json
 
-          curl --fail --silent --show-error \
-            -X POST \
-            -H "Content-Type: application/json" \
-            --data @slack_payload.json \
-            "$SLACK_WEBHOOK_URL"
+#           curl --fail --silent --show-error \
+#             -X POST \
+#             -H "Content-Type: application/json" \
+#             --data @slack_payload.json \
+#             "$SLACK_WEBHOOK_URL"

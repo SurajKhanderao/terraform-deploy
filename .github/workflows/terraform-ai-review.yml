@@ -1,0 +1,68 @@
+
+name: Terraform AI Review
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform-plan:
+    name: Generate Terraform Plan
+    runs-on: ubuntu-latest
+
+    # Do not run this AWS-enabled workflow for fork PRs.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.3
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::749794722126:role/github-action
+          aws-region: eu-west-1
+
+      - name: Verify AWS Identity
+        run: aws sts get-caller-identity
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Generate Terraform Plan
+        run: |
+          terraform plan \
+            -input=false \
+            -no-color \
+            -out=tfplan
+
+      - name: Generate Human Readable Plan
+        run: |
+          terraform show -no-color tfplan > tfplan.txt
+
+      - name: Generate JSON Plan
+        run: |
+          terraform show -json tfplan > tfplan.json
+
+      - name: Verify Generated Files
+        run: |
+          echo "Terraform plan files generated successfully."
+
+          ls -lh tfplan tfplan.txt tfplan.json
+
+          echo "Plan summary:"
+          grep -E 'Plan:|No changes' tfplan.txt || true
