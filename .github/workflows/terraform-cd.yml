@@ -17,6 +17,9 @@ jobs:
     name: Terraform Production Deployment
     runs-on: ubuntu-latest
 
+    env:
+      TF_VAR_ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
+
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
