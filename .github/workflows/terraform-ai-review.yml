@@ -66,3 +66,25 @@ jobs:
 
           echo "Plan summary:"
           grep -E 'Plan:|No changes' tfplan.txt || true
+
+      
+      - name: Install Checkov
+        run: |
+          pip install checkov
+
+      - name: Scan Terraform Plan with Checkov
+        run: |
+          checkov -f tfplan.json \
+            --soft-fail \
+            --output json > checkov-report.json
+
+      - name: Generate Checkov Readable Report
+        run: |
+          checkov -f tfplan.json \
+            --soft-fail > checkov-report.txt
+
+      - name: Verify Checkov Reports
+        run: |
+          ls -lh checkov-report.json checkov-report.txt
+          echo "Checkov plan scanning completed."
+
