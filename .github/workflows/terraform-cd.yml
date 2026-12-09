@@ -53,3 +53,65 @@ jobs:
 
       - name: Terraform Apply
         run: terraform apply -auto-approve tfplan
+      
+      - name: Generate Terraform Deployment Summary
+        if: always()
+        run: |
+          if [ -f tfplan ]; then
+            terraform show -json tfplan > tfplan.json
+
+            jq -r '
+              .resource_changes[]?
+              | select(.change.actions != ["no-op"] and .change.actions != ["read"])
+              | "- `\(.address)` - \(
+                  if .change.actions == ["create"] then "CREATE"
+                  elif .change.actions == ["update"] then "UPDATE"
+                  elif .change.actions == ["delete"] then "DELETE"
+                  elif ((.change.actions | index("delete")) != null and
+                        (.change.actions | index("create")) != null) then "REPLACE"
+                  else (.change.actions | join(", "))
+                  end
+                )"
+            ' tfplan.json > resource-summary.txt
+          else
+            echo "Terraform plan file is unavailable." > resource-summary.txt
+          fi
+
+      - name: Send Terraform Deployment Details to Slack
+        if: always()
+        continue-on-error: true
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          AWS_REGION: eu-west-1
+          DEPLOY_STATUS: ${{ job.status }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          RESOURCE_SUMMARY=$(cat resource-summary.txt 2>/dev/null || echo "Resource summary unavailable.")
+
+          jq -n \
+            --arg status "$DEPLOY_STATUS" \
+            --arg region "$AWS_REGION" \
+            --arg resources "$RESOURCE_SUMMARY" \
+            --arg repo "$REPOSITORY" \
+            --arg branch "$BRANCH" \
+            --arg url "$RUN_URL" \
+            '{
+              text: (
+                "*Terraform Deployment Report*\n\n" +
+                "*Status:* " + $status + "\n" +
+                "*AWS Region:* " + $region + "\n" +
+                "*Repository:* " + $repo + "\n" +
+                "*Branch:* " + $branch + "\n\n" +
+                "*Resource Changes:*\n" + $resources + "\n\n" +
+                "<" + $url + "|View Workflow Run>"
+              )
+            }' > slack_payload.json
+
+          curl --fail --silent --show-error \
+            -X POST \
+            -H "Content-Type: application/json" \
+            --data @slack_payload.json \
+            "$SLACK_WEBHOOK_URL"
+
