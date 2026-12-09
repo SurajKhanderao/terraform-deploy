@@ -23,8 +23,6 @@ jobs:
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.14.3
 
       - name: Configure AWS Credentials using OIDC
         uses: aws-actions/configure-aws-credentials@v6
@@ -45,7 +43,7 @@ jobs:
         uses: trstringer/manual-approval@v1
         with:
           secret: ${{ secrets.GITHUB_TOKEN }}
-          approvers: YOUR_GITHUB_USERNAME
+          approvers: SurajKhanderao
           minimum-approvals: 1
           issue-title: "Approve Terraform Production Deployment"
           issue-body: "Please review and approve the Terraform deployment."
